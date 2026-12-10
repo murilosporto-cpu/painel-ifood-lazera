@@ -184,15 +184,11 @@
             <span>📅</span> <span>Período / Atalho:</span>
           </label>
           <select id="filtroPeriodo" onchange="aoMudarPeriodoRapido()" class="w-full bg-slate-950 border border-slate-700 rounded-lg text-xs text-white px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium">
-            <option value="TODOS">Todo o Histórico (Jul a Out/26)</option>
+            <option value="TODOS">Todo o Histórico</option>
             <option value="ONTEM">⚡ Ontem (09/12/2026)</option>
             <option value="7DIAS">⚡ Últimos 7 dias</option>
             <option value="15DIAS">⚡ Últimos 15 dias</option>
             <option value="30DIAS">⚡ Últimos 30 dias</option>
-            <option value="2026-10">Outubro / 2026</option>
-            <option value="2026-09">Setembro / 2026</option>
-            <option value="2026-08">Agosto / 2026</option>
-            <option value="2026-07">Julho / 2026</option>
             <option value="CUSTOM">📅 Personalizado (De / Até)</option>
           </select>
         </div>
@@ -214,7 +210,7 @@
         <!-- 4. Botões de Atalho Rápido de 1 Clique -->
         <div class="flex-1 min-w-[300px]">
           <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Atalhos de 1 Clique:</label>
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div id="containerAtalhosData" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button type="button" onclick="setAtalhoData('ONTEM')" class="text-xs whitespace-nowrap bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-200 px-2.5 py-1 rounded-md transition-all font-semibold flex items-center gap-1 cursor-pointer">
               <span>⚡ Ontem</span> <span class="text-indigo-400 text-[10px]">(09/12)</span>
             </button>
@@ -223,12 +219,6 @@
             </button>
             <button type="button" onclick="setAtalhoData('15DIAS')" class="text-xs whitespace-nowrap bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer">
               15 dias
-            </button>
-            <button type="button" onclick="setAtalhoData('2026-10')" class="text-xs whitespace-nowrap bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer">
-              Outubro/26
-            </button>
-            <button type="button" onclick="setAtalhoData('2026-09')" class="text-xs whitespace-nowrap bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer">
-              Setembro/26
             </button>
             <button type="button" onclick="setAtalhoData('TODOS')" class="text-xs whitespace-nowrap bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer">
               Histórico Completo
@@ -840,18 +830,14 @@
       } else if (val === '30DIAS') {
         inIni.value = subtrairDias(DATA_MAX_GERAL, 29);
         inFim.value = DATA_MAX_GERAL;
-      } else if (val === '2026-10') {
-        inIni.value = '2026-10-01';
-        inFim.value = DATA_MAX_GERAL;
-      } else if (val === '2026-09') {
-        inIni.value = '2026-09-01';
-        inFim.value = '2026-09-30';
-      } else if (val === '2026-08') {
-        inIni.value = '2026-08-01';
-        inFim.value = '2026-08-31';
-      } else if (val === '2026-07') {
-        inIni.value = '2026-07-01';
-        inFim.value = '2026-07-31';
+      } else if (/^\d{4}-\d{2}$/.test(val)) {
+        const [anoStr, mesStr] = val.split('-');
+        const ano = parseInt(anoStr, 10);
+        const mes = parseInt(mesStr, 10);
+        const ultimoDiaNum = new Date(ano, mes, 0).getDate();
+        const ultimoDiaMes = `${val}-${String(ultimoDiaNum).padStart(2, '0')}`;
+        inIni.value = `${val}-01`;
+        inFim.value = ultimoDiaMes > DATA_MAX_GERAL ? DATA_MAX_GERAL : ultimoDiaMes;
       } else if (val === 'CUSTOM') {
         // Mantém seleção manual
       }
@@ -1278,7 +1264,6 @@
       });
 
       const mesesOrdenados = Object.keys(mesesMap).sort().reverse();
-      const nomes = { '2026-10': 'Outubro / 2026', '2026-09': 'Setembro / 2026', '2026-08': 'Agosto / 2026', '2026-07': 'Julho / 2026' };
 
       const tbody = document.getElementById('tabelaMensalBody');
       if (mesesOrdenados.length === 0) {
@@ -1292,7 +1277,7 @@
         const margem = d.bruto > 0 ? ((d.liq / d.bruto) * 100) : 0;
         return `
           <tr class="hover:bg-slate-800/40 transition-colors">
-            <td class="py-3 px-4 font-bold text-white font-sans">${nomes[m] || m}</td>
+            <td class="py-3 px-4 font-bold text-white font-sans">${formatarMesCompleto(m)}</td>
             <td class="py-3 px-4 text-right">${formatarNumero(d.total)}</td>
             <td class="py-3 px-4 text-right text-emerald-400 font-semibold">${formatarNumero(d.conc)}</td>
             <td class="py-3 px-4 text-right ${d.canc > 0 ? 'text-rose-400' : 'text-slate-500'}">${formatarNumero(d.canc)}</td>
@@ -1455,8 +1440,64 @@
       URL.revokeObjectURL(url);
     }
 
+    function formatarMesCompleto(mStr) {
+      if (!mStr || mStr.length < 7) return mStr;
+      const nomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      const parts = mStr.split('-');
+      const idx = parseInt(parts[1], 10) - 1;
+      return `${nomes[idx] || parts[1]} / ${parts[0]}`;
+    }
+
+    function formatarMesCurto(mStr) {
+      if (!mStr || mStr.length < 7) return mStr;
+      const nomes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const parts = mStr.split('-');
+      const idx = parseInt(parts[1], 10) - 1;
+      return `${nomes[idx] || parts[1]}/${parts[0].substring(2)}`;
+    }
+
+    function inicializarFiltrosMesesDinamicos() {
+      const mesesSet = new Set();
+      DADOS_PEDIDOS.forEach(p => {
+        if (p.m && p.m.length >= 7) mesesSet.add(p.m);
+      });
+      const meses = [...mesesSet].sort().reverse();
+      if (meses.length === 0) return;
+
+      const sel = document.getElementById('filtroPeriodo');
+      if (sel) {
+        const optTodos = sel.querySelector('option[value="TODOS"]');
+        if (optTodos) {
+          optTodos.textContent = `Todo o Histórico (${formatarMesCurto(meses[meses.length - 1])} a ${formatarMesCurto(meses[0])})`;
+        }
+        const optCustom = sel.querySelector('option[value="CUSTOM"]');
+        meses.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = formatarMesCompleto(m);
+          if (optCustom) sel.insertBefore(opt, optCustom);
+          else sel.appendChild(opt);
+        });
+      }
+
+      const container = document.getElementById('containerAtalhosData');
+      if (container) {
+        const btnTodos = container.querySelector('button[onclick*="TODOS"]');
+        meses.slice(0, 3).forEach(m => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => setAtalhoData(m);
+          btn.className = 'text-xs whitespace-nowrap bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-md transition-all font-medium cursor-pointer';
+          btn.textContent = formatarMesCurto(m);
+          if (btnTodos) container.insertBefore(btn, btnTodos);
+          else container.appendChild(btn);
+        });
+      }
+    }
+
     // INICIALIZAÇÃO AUTOMÁTICA
     window.addEventListener('DOMContentLoaded', () => {
+      inicializarFiltrosMesesDinamicos();
       aplicarFiltros();
     });
   </script>
